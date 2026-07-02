@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Brief Line — Product to Video Brief Generator</title>
+<style>
+  :root{
+    --ink:#0f1512;
+    --panel:#161f1a;
+    --panel-2:#1c261f;
+    --line:#2b3a30;
+    --paper:#eee9dd;
+    --paper-dim:#a9b3a5;
+    --amber:#e8a33d;
+    --amber-dim:#8a692c;
+    --mono: 'IBM Plex Mono','SF Mono',Menlo,Consolas,monospace;
+    --sans: 'Inter','Helvetica Neue',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:var(--sans);
+    padding:32px 20px 80px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+
+  header{
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px;
+    margin-bottom:28px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;}
+  .brand .mark{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink);
+    background:var(--amber);
+    padding:3px 7px;
+    border-radius:3px;
+    letter-spacing:0.06em;
+  }
+  h1{
+    font-size:22px;
+    margin:0;
+    font-weight:600;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--paper-dim);
+    max-width:340px;
+    text-align:right;
+    line-height:1.5;
+  }
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:22px;
+    margin-bottom:22px;
+  }
+  .card h2{
+    font-family:var(--mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    color:var(--amber);
+    margin:0 0 16px;
+  }
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .grid.full{grid-template-columns:1fr;}
+  label{
+    display:block;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--paper-dim);
+    margin-bottom:6px;
+    letter-spacing:0.03em;
+  }
+  input[type=text], select, textarea{
+    width:100%;
+    background:var(--ink);
+    border:1px solid var(--line);
+    color:var(--paper);
+    padding:9px 10px;
+    border-radius:4px;
+    font-family:var(--sans);
+    font-size:13px;
+  }
+  textarea{resize:vertical;font-family:var(--mono);font-size:12px;line-height:1.5;}
+  input:focus, select:focus, textarea:focus{outline:1px solid var(--amber);border-color:var(--amber);}
+
+  .field{margin-bottom:14px;}
+  .discount-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--paper-dim);
+    margin-bottom:10px;
+  }
+  .discount-fields{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+    margin-top:10px;
+    padding-top:10px;
+    border-top:1px dashed var(--line);
+  }
+  .discount-fields.hidden{display:none;}
+
+  .btn{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    background:var(--amber);
+    color:var(--ink);
+    border:none;
+    padding:11px 20px;
+    border-radius:4px;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .btn:hover{background:#f2b458;}
+  .btn.ghost{
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--paper-dim);
+    padding:6px 12px;
+    font-size:10px;
+  }
+  .btn.ghost:hover{color:var(--amber);border-color:var(--amber-dim);}
+
+  .brief{
+    border:1px solid var(--line);
+    border-radius:6px;
+    margin-bottom:18px;
+    overflow:hidden;
+  }
+  .brief-head{
+    background:var(--panel-2);
+    padding:14px 18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:1px solid var(--line);
+  }
+  .brief-head .name{font-weight:600;font-size:15px;}
+  .brief-head .meta{font-family:var(--mono);font-size:11px;color:var(--paper-dim);margin-top:2px;}
+  .brief-body{padding:18px;}
+  .prompt-block{margin-bottom:16px;}
+  .prompt-block .label-row{
+    display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;
+  }
+  .prompt-block .label-row span{
+    font-family:var(--mono);font-size:10px;text-transform:uppercase;
+    letter-spacing:0.1em;color:var(--paper-dim);
+  }
+  .onscreen-lines{
+    display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;
+  }
+  .onscreen-lines .chip{
+    font-family:var(--mono);
+    font-size:12px;
+    background:var(--ink);
+    border:1px solid var(--line);
+    padding:6px 10px;
+    border-radius:4px;
+  }
+  .caption-box{
+    font-family:var(--mono);
+    font-size:12px;
+    background:var(--ink);
+    border:1px solid var(--line);
+    padding:10px 12px;
+    border-radius:4px;
+    white-space:pre-wrap;
+  }
+  .empty{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--paper-dim);
+    text-align:center;
+    padding:40px 20px;
+    border:1px dashed var(--line);
+    border-radius:6px;
+  }
+  .footnote{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--paper-dim);
+    line-height:1.6;
+    margin-top:30px;
+    border-top:1px solid var(--line);
+    padding-top:16px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <span class="mark">BRIEF LINE</span>
+      <h1>Product → Video Brief</h1>
+    </div>
+    <div class="sub">Paste product data from Kalodata.<br>Get an image prompt + video prompt + on-screen text, ready for Higgsfield.</div>
+  </header>
+
+  <div class="card">
+    <h2>00 · Batch Import</h2>
+    <div class="grid">
+      <div class="field">
+        <label>Paste CSV (header row: name,category,price,url,discount,original,sale,urgency,notes)</label>
+        <textarea id="csvInput" rows="5" placeholder="name,category,price,url,discount,original,sale,urgency,notes
+Cordless Handheld Vacuum,home,34.99,https://...,yes,49.99,34.99,yes,detachable HEPA filter"></textarea>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+          <button class="btn" onclick="parseCsv()">Parse CSV → Generate Briefs</button>
+          <button class="btn ghost" onclick="downloadTemplate()">Download template</button>
+        </div>
+        <div class="meta" style="font-family:var(--mono);font-size:11px;color:var(--paper-dim);margin-top:6px;">
+          category: home / electronics / beauty / apparel / tools / other · discount &amp; urgency: yes/no · urgency only applies if a real promo is running
+        </div>
+      </div>
+      <div class="field">
+        <label>Or paste a list of product URLs (one per line)</label>
+        <textarea id="urlQueueInput" rows="5" placeholder="https://www.tiktok.com/shop/...
+https://www.tiktok.com/shop/..."></textarea>
+        <div style="margin-top:8px;">
+          <button class="btn" onclick="loadUrlQueue()">Queue URLs</button>
+        </div>
+        <div id="queueStatus" class="meta" style="font-family:var(--mono);font-size:11px;color:var(--paper-dim);margin-top:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>01 · Product Input</h2>
+    <div class="grid">
+      <div class="field">
+        <label>Product name</label>
+        <input type="text" id="pName" placeholder="e.g. Cordless Handheld Vacuum">
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select id="pCategory">
+          <option value="home">Home / Kitchen</option>
+          <option value="electronics">Electronics</option>
+          <option value="beauty">Beauty / Personal Care</option>
+          <option value="apparel">Apparel / Accessories</option>
+          <option value="tools">Tools / Outdoor</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="field">
+        <label>Current price</label>
+        <input type="text" id="pPrice" placeholder="e.g. $34.99">
+      </div>
+      <div class="field">
+        <label>Kalodata / TikTok Shop URL (reference only)</label>
+        <input type="text" id="pUrl" placeholder="https://...">
+      </div>
+    </div>
+    <div class="discount-row">
+      <input type="checkbox" id="hasDiscount"> There is a real, currently-active discount on this listing
+    </div>
+    <div class="discount-fields hidden" id="discountFields">
+      <div class="field">
+        <label>Original price</label>
+        <input type="text" id="pOrig" placeholder="e.g. $49.99">
+      </div>
+      <div class="field">
+        <label>Sale price</label>
+        <input type="text" id="pSale" placeholder="e.g. $34.99">
+      </div>
+    </div>
+    <div class="discount-row">
+      <input type="checkbox" id="hasUrgency"> This listing has a real, currently-running time-limited promotion (not just a standing price)
+    </div>
+    <div class="field">
+      <label>1-2 standout features (used to steer the prompts)</label>
+      <textarea id="pNotes" rows="2" placeholder="e.g. detachable HEPA filter, lightweight, runs 40 min per charge"></textarea>
+    </div>
+    <div id="queueNext" class="meta" style="font-family:var(--mono);font-size:11px;color:var(--amber);margin-bottom:10px;"></div>
+    <button class="btn" onclick="generateBrief()">Generate Brief</button>
+  </div>
+
+  <div class="card">
+    <h2 style="display:flex;justify-content:space-between;align-items:center;">
+      <span>02 · Generated Briefs (<span id="briefCount">0</span>)</span>
+      <button class="btn ghost" onclick="clearAllBriefs()">Clear all</button>
+    </h2>
+    <div id="briefList">
+      <div class="empty" id="emptyState">No briefs yet — fill in a product above and generate one.</div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    Prompts are written for a Nano Banana–style still-image model → Kling-style image-to-video model, matching a
+    clean-background pan/zoom product style. On-screen text and captions only use numbers you enter — no
+    invented discounts or fake countdowns, since TikTok's system flags inaccurate-discount and false-urgency
+    violations, and the FTC requires accurate, disclosed claims in affiliate content. Add your Shop's
+    affiliate disclosure tag on top of the caption suggestion below if TikTok doesn't already auto-apply one.
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+const STORAGE_KEY = 'briefLine_briefs_v1';
+let briefs = loadBriefs();
+
+function loadBriefs(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch(e){
+    console.warn('Could not load saved briefs', e);
+    return [];
+  }
+}
+
+function saveBriefs(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(briefs));
+  } catch(e){
+    console.warn('Could not save briefs', e);
+  }
+}
+
+function esc(s){
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.getElementById('hasDiscount').addEventListener('change', function(){
+  document.getElementById('discountFields').classList.toggle('hidden', !this.checked);
+});
+
+const categorySettings = {
+  home:        {scene: "a bright, minimal modern living room with soft natural window light, light oak floor, neutral walls"},
+  electronics: {scene: "a clean minimal desk setup with soft studio lighting, neutral gray background, subtle reflections"},
+  beauty:      {scene: "a softly lit bathroom counter or vanity, warm natural light, neutral tile background"},
+  apparel:     {scene: "a softly lit neutral studio backdrop, even daylight-balanced lighting, no visible model"},
+  tools:       {scene: "a clean garage or outdoor patio setting, natural daylight, uncluttered background"},
+  other:       {scene: "a clean, softly lit neutral interior background with natural daylight"}
+};
+
+function buildImagePrompt(name, category, notes){
+  const scene = categorySettings[category].scene;
+  let featureLine = notes ? ` Subtly suggest its key feature (${notes}) through placement and context, without adding extra text or logos.` : '';
+  return `Photorealistic product photo of "${name}" placed naturally in ${scene}. `
+    + `Shot on what looks like a modern smartphone camera, straight-on eye level angle, sharp focus on the product, `
+    + `shallow depth of field on the background, realistic shadows and reflections, no people, no added text or watermarks, `
+    + `9:16 vertical framing.${featureLine}`;
+}
+
+function buildVideoPrompt(name, category){
+  return `Animate this image of "${name}" with a slow, smooth camera push-in combined with a gentle horizontal pan, `
+    + `as if a handheld phone is slowly orbiting the product. Keep the product itself static and in sharp focus throughout. `
+    + `Natural ambient light shifts subtly. No text, no camera shake, no cuts — one continuous 10 second shot, 9:16 vertical.`;
+}
+
+// Only ever these four phrases, and only ever shown when a real, currently-running
+// promotion has been confirmed. No percentages, no specific timeframes, no urgency
+// language on products that are just sitting at a standing price.
+const URGENCY_PHRASES = ["Sale ends soon", "Get it now", "Sale going on right now", "About to end"];
+let urgencyCursor = 0;
+function nextUrgencyPhrase(){
+  const phrase = URGENCY_PHRASES[urgencyCursor % URGENCY_PHRASES.length];
+  urgencyCursor++;
+  return phrase;
+}
+
+function buildOnScreenLines(price, hasDiscount, orig, sale, hasUrgency){
+  const lines = [];
+  if(hasDiscount && orig && sale){
+    lines.push(`Was ${orig}, now ${sale}`);
+  } else if(price){
+    lines.push(`Now ${price} on TikTok Shop`);
+  } else {
+    lines.push(`Available on TikTok Shop`);
+  }
+  if(hasUrgency){
+    lines.push(nextUrgencyPhrase());
+  }
+  lines.push(`Tap the cart to shop`);
+  return lines;
+}
+
+function buildCaption(name){
+  return `${name} — found this on TikTok Shop and had to share it 🛒\n`
+    + `#TikTokShopFinds #ad`;
+}
+
+function generateBrief(){
+  const name = document.getElementById('pName').value.trim();
+  if(!name){ alert('Add a product name first.'); return; }
+  const category = document.getElementById('pCategory').value;
+  const price = document.getElementById('pPrice').value.trim();
+  const url = document.getElementById('pUrl').value.trim();
+  const hasDiscount = document.getElementById('hasDiscount').checked;
+  const orig = document.getElementById('pOrig').value.trim();
+  const sale = document.getElementById('pSale').value.trim();
+  const hasUrgency = document.getElementById('hasUrgency').checked;
+  const notes = document.getElementById('pNotes').value.trim();
+
+  addBriefFromData({name, category, price, url, hasDiscount, orig, sale, hasUrgency, notes});
+
+  // reset form
+  document.getElementById('pName').value = '';
+  document.getElementById('pPrice').value = '';
+  document.getElementById('pUrl').value = '';
+  document.getElementById('pOrig').value = '';
+  document.getElementById('pSale').value = '';
+  document.getElementById('pNotes').value = '';
+  document.getElementById('hasDiscount').checked = false;
+  document.getElementById('hasUrgency').checked = false;
+  document.getElementById('discountFields').classList.add('hidden');
+
+  advanceQueue();
+}
+
+function addBriefFromData(d){
+  const brief = {
+    id: Date.now() + Math.random(),
+    name: d.name, category: d.category, price: d.price, url: d.url,
+    imagePrompt: buildImagePrompt(d.name, d.category, d.notes),
+    videoPrompt: buildVideoPrompt(d.name, d.category),
+    onScreen: buildOnScreenLines(d.price, d.hasDiscount, d.orig, d.sale, d.hasUrgency),
+    caption: buildCaption(d.name)
+  };
+  briefs.unshift(brief);
+  saveBriefs();
+  renderBriefs();
+}
+
+// ---- CSV batch import ----
+function parseCsv(){
+  const raw = document.getElementById('csvInput').value.trim();
+  if(!raw){ alert('Paste some CSV rows first.'); return; }
+  const parsed = Papa.parse(raw, {header:true, skipEmptyLines:true});
+  if(parsed.errors && parsed.errors.length){
+    console.warn('CSV parse warnings', parsed.errors);
+  }
+  let count = 0;
+  parsed.data.forEach(row => {
+    const name = (row.name || '').trim();
+    if(!name) return;
+    const truthy = v => ['yes','y','true','1'].includes((v||'').trim().toLowerCase());
+    addBriefFromData({
+      name,
+      category: (row.category || 'other').trim().toLowerCase(),
+      price: (row.price || '').trim(),
+      url: (row.url || '').trim(),
+      hasDiscount: truthy(row.discount),
+      orig: (row.original || '').trim(),
+      sale: (row.sale || '').trim(),
+      hasUrgency: truthy(row.urgency),
+      notes: (row.notes || '').trim()
+    });
+    count++;
+  });
+  document.getElementById('csvInput').value = '';
+  if(count === 0) alert('No valid rows found — make sure each row has a "name" column filled in.');
+}
+
+function downloadTemplate(){
+  const csv = 'name,category,price,url,discount,original,sale,urgency,notes\n'
+    + 'Cordless Handheld Vacuum,home,34.99,https://example.com/product,yes,49.99,34.99,no,detachable HEPA filter\n';
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'brief_line_template.csv';
+  a.click();
+}
+
+// ---- URL queue (for pasting raw links with no product data yet) ----
+let urlQueue = [];
+function loadUrlQueue(){
+  const raw = document.getElementById('urlQueueInput').value.trim();
+  if(!raw){ return; }
+  const urls = raw.split('\n').map(u => u.trim()).filter(Boolean);
+  urlQueue = urlQueue.concat(urls);
+  document.getElementById('urlQueueInput').value = '';
+  updateQueueStatus();
+  advanceQueue();
+}
+
+function advanceQueue(){
+  const nextEl = document.getElementById('queueNext');
+  if(urlQueue.length === 0){ nextEl.innerText = ''; return; }
+  const next = urlQueue.shift();
+  document.getElementById('pUrl').value = next;
+  document.getElementById('pName').focus();
+  nextEl.innerText = `Loaded from queue: ${next} — fill in name/price and Generate. ${urlQueue.length} left in queue.`;
+  updateQueueStatus();
+}
+
+function updateQueueStatus(){
+  document.getElementById('queueStatus').innerText = urlQueue.length
+    ? `${urlQueue.length} URL(s) queued — click Generate Brief after filling each one in to load the next.`
+    : '';
+}
+
+function removeBrief(id){
+  briefs = briefs.filter(b => b.id !== id);
+  saveBriefs();
+  renderBriefs();
+}
+
+function clearAllBriefs(){
+  if(!confirm('Delete all saved briefs from this browser? This cannot be undone.')) return;
+  briefs = [];
+  saveBriefs();
+  renderBriefs();
+}
+
+function copyText(id){
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.value || el.innerText);
+}
+
+function renderBriefs(){
+  document.getElementById('briefCount').innerText = briefs.length;
+  const list = document.getElementById('briefList');
+  const empty = document.getElementById('emptyState');
+  if(briefs.length === 0){
+    list.innerHTML = '';
+    list.appendChild(empty);
+    return;
+  }
+  list.innerHTML = briefs.map(b => `
+    <div class="brief">
+      <div class="brief-head">
+        <div>
+          <div class="name">${esc(b.name)}</div>
+          <div class="meta">${esc(b.category)}${b.price ? ' · ' + esc(b.price) : ''}${b.url ? ' · <a href="'+esc(b.url)+'" style="color:var(--paper-dim)" target="_blank">source</a>' : ''}</div>
+        </div>
+        <button class="btn ghost" onclick="removeBrief(${b.id})">Remove</button>
+      </div>
+      <div class="brief-body">
+        <div class="prompt-block">
+          <div class="label-row"><span>Image prompt · Nano Banana style</span><button class="btn ghost" onclick="copyText('img-${b.id}')">Copy</button></div>
+          <textarea id="img-${b.id}" rows="4" readonly>${esc(b.imagePrompt)}</textarea>
+        </div>
+        <div class="prompt-block">
+          <div class="label-row"><span>Video prompt · Kling style</span><button class="btn ghost" onclick="copyText('vid-${b.id}')">Copy</button></div>
+          <textarea id="vid-${b.id}" rows="3" readonly>${esc(b.videoPrompt)}</textarea>
+        </div>
+        <div class="prompt-block">
+          <div class="label-row"><span>On-screen text</span></div>
+          <div class="onscreen-lines">${b.onScreen.map(l => `<span class="chip">${esc(l)}</span>`).join('')}</div>
+        </div>
+        <div class="prompt-block">
+          <div class="label-row"><span>Caption</span><button class="btn ghost" onclick="copyText('cap-${b.id}')">Copy</button></div>
+          <textarea id="cap-${b.id}" rows="2" readonly>${esc(b.caption)}</textarea>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+renderBriefs();
+</script>
+</body>
+</html>
