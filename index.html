@@ -327,7 +327,17 @@ let briefs = loadBriefs();
 function loadBriefs(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    // Migrate briefs saved before the multi-segment video feature existed.
+    parsed.forEach(b => {
+      if(!b.videoSegments && b.videoPrompt){
+        b.videoSegments = [{ label: "Segment 1 · Opening shot", prompt: b.videoPrompt }];
+        delete b.videoPrompt;
+      } else if(!b.videoSegments){
+        b.videoSegments = [{ label: "Segment 1 · Opening shot", prompt: "" }];
+      }
+    });
+    return parsed;
   } catch(e){
     console.warn('Could not load saved briefs', e);
     return [];
@@ -372,6 +382,44 @@ function buildVideoPrompt(name, category){
   return `Animate this image of "${name}" with a slow, smooth camera push-in combined with a gentle horizontal pan, `
     + `as if a handheld phone is slowly orbiting the product. Keep the product itself static and in sharp focus throughout. `
     + `Natural ambient light shifts subtly. No text, no camera shake, no cuts — one continuous 10 second shot, 9:16 vertical.`;
+}
+
+// Continuation motions for extending a video past one 10-second generation.
+// Each one assumes you'll screenshot the LAST FRAME of the previous clip and
+// use that still as the new input image, so the product/scene stays consistent
+// and the cut reads as one continuous sequence once stitched together.
+const EXTENSION_MOTIONS = [
+  {
+    label: "Reveal detail",
+    build: name => `Continuing from the previous shot: animate a slow push-in toward "${name}" until a key detail or texture fills the frame, `
+      + `as if the camera is zooming in to inspect it closely. Keep lighting, background, and product position identical to the end of the previous clip `
+      + `for a seamless cut. No text, no camera shake, one continuous 10 second shot, 9:16 vertical.`
+  },
+  {
+    label: "Orbit reverse",
+    build: name => `Continuing from the previous shot: animate a slow handheld-style orbit around "${name}" from the opposite side shown before, `
+      + `keeping the product centered and in sharp focus. Match the lighting and background exactly to the end frame of the previous clip so the cut is invisible. `
+      + `No text, no camera shake, one continuous 10 second shot, 9:16 vertical.`
+  },
+  {
+    label: "Slow pull-back reveal",
+    build: name => `Continuing from the previous shot: animate a slow pull-back (dolly out) from "${name}" to reveal more of the surrounding scene, `
+      + `keeping the product in focus and centered as the frame widens. Match lighting and background to the end of the previous clip for a seamless transition. `
+      + `No text, no camera shake, one continuous 10 second shot, 9:16 vertical.`
+  },
+  {
+    label: "Top-down angle",
+    build: name => `Continuing from the previous shot: animate a slow tilt down to a top-down or three-quarter overhead angle on "${name}", `
+      + `as if the camera is repositioning to show it from above. Keep lighting and background consistent with the end of the previous clip for continuity. `
+      + `No text, no camera shake, one continuous 10 second shot, 9:16 vertical.`
+  }
+];
+
+function buildExtensionPrompt(name, segmentNumber){
+  // segmentNumber 2 = first extension, 3 = second, etc. Cycle through motions so
+  // a long chain doesn't just repeat the same camera move.
+  const motion = EXTENSION_MOTIONS[(segmentNumber - 2) % EXTENSION_MOTIONS.length];
+  return motion.build(name);
 }
 
 // Only ever these four phrases, and only ever shown when a real, currently-running
@@ -439,11 +487,36 @@ function addBriefFromData(d){
     id: Date.now() + Math.random(),
     name: d.name, category: d.category, price: d.price, url: d.url,
     imagePrompt: buildImagePrompt(d.name, d.category, d.notes),
-    videoPrompt: buildVideoPrompt(d.name, d.category),
+    videoSegments: [
+      { label: "Segment 1 · Opening shot", prompt: buildVideoPrompt(d.name, d.category) }
+    ],
     onScreen: buildOnScreenLines(d.price, d.hasDiscount, d.orig, d.sale, d.hasUrgency),
     caption: buildCaption(d.name)
   };
   briefs.unshift(brief);
+  saveBriefs();
+  renderBriefs();
+}
+
+function extendBrief(id){
+  const brief = briefs.find(b => b.id === id);
+  if(!brief) return;
+  const segmentNumber = brief.videoSegments.length + 1;
+  brief.videoSegments.push({
+    label: `Segment ${segmentNumber} · Continuation`,
+    prompt: buildExtensionPrompt(brief.name, segmentNumber)
+  });
+  saveBriefs();
+  renderBriefs();
+}
+
+function removeSegment(id, index){
+  const brief = briefs.find(b => b.id === id);
+  if(!brief || brief.videoSegments.length <= 1) return;
+  brief.videoSegments.splice(index, 1);
+  brief.videoSegments.forEach((seg, i) => {
+    seg.label = i === 0 ? "Segment 1 · Opening shot" : `Segment ${i+1} · Continuation`;
+  });
   saveBriefs();
   renderBriefs();
 }
@@ -558,8 +631,23 @@ function renderBriefs(){
           <textarea id="img-${b.id}" rows="4" readonly>${esc(b.imagePrompt)}</textarea>
         </div>
         <div class="prompt-block">
-          <div class="label-row"><span>Video prompt · Kling style</span><button class="btn ghost" onclick="copyText('vid-${b.id}')">Copy</button></div>
-          <textarea id="vid-${b.id}" rows="3" readonly>${esc(b.videoPrompt)}</textarea>
+          <div class="label-row"><span>Video prompt(s) · Kling style</span></div>
+          ${b.videoSegments.map((seg, i) => `
+            <div style="border:1px solid var(--line);border-radius:4px;padding:10px;margin-bottom:8px;">
+              <div class="label-row" style="margin-bottom:6px;">
+                <span>${esc(seg.label)}</span>
+                <span>
+                  <button class="btn ghost" onclick="copyText('vid-${b.id}-${i}')">Copy</button>
+                  ${b.videoSegments.length > 1 ? `<button class="btn ghost" onclick="removeSegment(${b.id},${i})">Remove</button>` : ''}
+                </span>
+              </div>
+              <textarea id="vid-${b.id}-${i}" rows="3" readonly>${esc(seg.prompt)}</textarea>
+            </div>
+          `).join('')}
+          <button class="btn ghost" onclick="extendBrief(${b.id})">+ Extend video (add next segment)</button>
+          <div class="meta" style="font-family:var(--mono);font-size:10px;color:var(--paper-dim);margin-top:6px;">
+            To extend: screenshot the last frame of the previous clip, use it as the input image for the next segment's prompt, and stitch the clips together in CapCut.
+          </div>
         </div>
         <div class="prompt-block">
           <div class="label-row"><span>On-screen text</span></div>
